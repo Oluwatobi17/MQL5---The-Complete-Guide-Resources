@@ -1,0 +1,88 @@
+#property copyright "Copyright 2025, DAC"
+#property link      "ganiuibrahim3000@gmail.com"
+#property version   "1.00"
+
+#include <Trade.mqh>
+CTrade trade;
+
+input int magic = 12082025; // Magic Number
+input double fixed_lot = 0.01; // Trade Lotsize
+input double SL = 0; // Stoploss(Pips)
+input double TP = 0; // Takeaprofit(Pips)
+input string comment = "MA EA"; // Trade Comment
+
+input string indicator_pathname = "MA Crossover.ex5";
+input int fast_ma_period = 50; // Fast MA Period
+input ENUM_MA_METHOD fast_ma_method = MODE_EMA; // Fast MA Method
+input ENUM_APPLIED_PRICE fast_price = PRICE_CLOSE; // Fast MA Applied Price
+
+input int slow_ma_period = 100; // Slow MA Period
+input ENUM_MA_METHOD slow_ma_method = MODE_EMA; // Slow MA Method
+input ENUM_APPLIED_PRICE slow_price = PRICE_CLOSE; // Slow MA Applied Price
+
+int handle_ma_crossover;
+
+int OnInit(){ // FIRST THING TO DO
+   handle_ma_crossover = iCustom(Symbol(),PERIOD_CURRENT,indicator_pathname,fast_ma_period,fast_ma_method,fast_price,slow_ma_period,slow_ma_method,slow_price);
+   
+   trade.SetExpertMagicNumber(magic);
+
+   return(INIT_SUCCEEDED);
+}
+
+void OnDeinit(const int reason){
+   // WHAT YOU WANT TO DO AT THE LAST MINUTE
+}
+
+void OnTick(){
+   int last_index = lastOrderIndex();
+   double Ask = SymbolInfoDouble(Symbol(),SYMBOL_ASK);
+   double Bid = SymbolInfoDouble(Symbol(),SYMBOL_BID);
+   
+   if(last_index==-1){
+      double buy_buffer[];
+      double sell_buffer[];
+      CopyBuffer(handle_ma_crossover,0,0,5,buy_buffer);
+      CopyBuffer(handle_ma_crossover,1,0,5,sell_buffer);
+      ArraySetAsSeries(buy_buffer,true);
+      ArraySetAsSeries(sell_buffer,true);
+      
+      double stop = 0;
+      double target = 0;
+      
+      if(buy_buffer[1]!=0){
+         if(SL!=0) stop = Ask - (SL*_Point*10);
+         if(TP!=0) target = Ask + (TP*_Point*10);
+         
+         bool response = trade.Buy(fixed_lot,Symbol(),Ask,stop,target,comment);
+         
+         if(response==false) Print("OrderSend Error #", GetLastError());
+      }else if(sell_buffer[1]!=0){
+         if(SL!=0) stop = Bid + (SL*_Point*10);
+         if(TP!=0) target = Bid - (TP*_Point*10);
+         
+         bool response = trade.Sell(fixed_lot,Symbol(),Bid,stop,target,comment);
+         
+         if(response==false) Print("OrderSend Error #", GetLastError());
+      }
+   }
+}
+
+double OnTester(){
+
+   double ret=0.0;
+
+   return(ret);
+
+}
+
+int lastOrderIndex(){
+   for(int i=PositionsTotal()-1; i>=0; i++){
+      ulong ticket = PositionGetTicket(i);
+      if(PositionSelectByTicket(ticket) && PositionGetString(POSITION_SYMBOL)==Symbol() && PositionGetInteger(POSITION_MAGIC)==magic){
+         return i;
+      }
+   }
+   
+   return -1;
+}
